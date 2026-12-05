@@ -16,7 +16,13 @@ concurrency:
 
 jobs:
   dist-generate:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Only for pull requests of iorate-bot (Renovate). This job commits a
+    # workflow file generated from the dist-workspace.toml of the pull request
+    # with the token of the bot, so anyone who can push a branch could rewrite
+    # the release workflow through it.
+    if: >-
+      github.event.pull_request.user.id == 266279786 &&
+      github.event.pull_request.head.repo.full_name == github.repository
 
     runs-on: ubuntu-latest
 
