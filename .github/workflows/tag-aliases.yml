@@ -20,6 +20,10 @@ jobs:
   tag-aliases:
     needs: test-setup
 
+    environment:
+      name: bot
+      deployment: false
+
     runs-on: ubuntu-latest
 
     timeout-minutes: 30
