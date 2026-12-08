@@ -19,6 +19,10 @@ concurrency:
 
 jobs:
   renovate:
+    environment:
+      name: bot
+      deployment: false
+
     runs-on: ubuntu-latest
 
     timeout-minutes: 30
@@ -40,6 +44,8 @@ jobs:
           permission-vulnerability-alerts: read
           permission-metadata: read
 
+      # The image is left on the floating tag of the action: Renovate releases
+      # several times a day, so a pinned digest would need a pull request a week.
       - name: Run Renovate
         uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1
         with:

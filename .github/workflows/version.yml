@@ -15,6 +15,8 @@ concurrency:
   group: ${{ github.workflow }}
 
 jobs:
+  # The jobs with the bot environment hold the key of iorate-bot. What builds
+  # or runs the crates and their dependencies stays in the other jobs.
   version:
     runs-on: ubuntu-latest
 
@@ -56,6 +58,52 @@ jobs:
             echo "title=Consume changesets" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Save the changes
+        run: |
+          git add -A
+          git diff --cached --binary > "$RUNNER_TEMP/version.patch"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: version
+          path: ${{ runner.temp }}/version.patch
+          if-no-files-found: error
+          retention-days: 1
+
+    outputs:
+      title: ${{ steps.version.outputs.title }}
+      body: ${{ steps.version.outputs.body }}
+
+  pull-request:
+    needs: version
+
+    environment:
+      name: bot
+      deployment: false
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: version
+          path: ${{ runner.temp }}
+
+      - name: Apply the changes
+        run: |
+          if [[ -s "$RUNNER_TEMP/version.patch" ]]; then
+            git apply "$RUNNER_TEMP/version.patch"
+          fi
+
       - name: Generate token
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -71,9 +119,9 @@ jobs:
         with:
           token: ${{ steps.generate-token.outputs.token }}
           branch: changesette/release
-          commit-message: ${{ steps.version.outputs.title }}
-          title: ${{ steps.version.outputs.title }}
-          body: ${{ steps.version.outputs.body }}
+          commit-message: ${{ needs.version.outputs.title }}
+          title: ${{ needs.version.outputs.title }}
+          body: ${{ needs.version.outputs.body }}
           delete-branch: true
           sign-commits: true
 
@@ -101,10 +149,10 @@ jobs:
       release-wepub: ${{ steps.release.outputs.wepub }}
       release-tag: ${{ steps.release.outputs.tag }}
 
-  release:
-    needs: version
+  publish:
+    needs: pull-request
 
-    if: needs.version.outputs.release-wepub-core != '' || needs.version.outputs.release-wepub != '' || needs.version.outputs.release-tag != ''
+    if: needs.pull-request.outputs.release-wepub-core != '' || needs.pull-request.outputs.release-wepub != ''
 
     runs-on: ubuntu-latest
 
@@ -121,11 +169,10 @@ jobs:
 
       - name: Authenticate with crates.io
         id: auth
-        if: needs.version.outputs.release-wepub-core != '' || needs.version.outputs.release-wepub != ''
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Publish wepub-core to crates.io
-        if: needs.version.outputs.release-wepub-core != ''
+        if: needs.pull-request.outputs.release-wepub-core != ''
         run: |
           if curl -fsS https://index.crates.io/we/pu/wepub-core \
               | jq -e --arg v "$VERSION" 'select(.vers == $v)' > /dev/null; then
@@ -134,11 +181,11 @@ jobs:
             cargo publish -p wepub-core
           fi
         env:
-          VERSION: ${{ needs.version.outputs.release-wepub-core }}
+          VERSION: ${{ needs.pull-request.outputs.release-wepub-core }}
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
       - name: Publish wepub to crates.io
-        if: needs.version.outputs.release-wepub != ''
+        if: needs.pull-request.outputs.release-wepub != ''
         run: |
           if curl -fsS https://index.crates.io/we/pu/wepub \
               | jq -e --arg v "$VERSION" 'select(.vers == $v)' > /dev/null; then
@@ -147,13 +194,35 @@ jobs:
             cargo publish -p wepub
           fi
         env:
-          VERSION: ${{ needs.version.outputs.release-wepub }}
+          VERSION: ${{ needs.pull-request.outputs.release-wepub }}
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
           CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: allow # a wepub-core released together is younger than min-publish-age
 
+  tag:
+    needs:
+      - pull-request
+      - publish
+
+    # publish is skipped when the crates are already on crates.io, and a job
+    # that needs a skipped job is skipped without a status check function.
+    if: ${{ !failure() && !cancelled() && needs.pull-request.outputs.release-tag != '' }}
+
+    environment:
+      name: bot
+      deployment: false
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Generate token
         id: generate-token
-        if: needs.version.outputs.release-tag != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.BOT_CLIENT_ID }}
@@ -161,11 +230,10 @@ jobs:
           permission-contents: write
 
       - name: Push release tag
-        if: needs.version.outputs.release-tag != ''
         run: |
           git tag "wepub-v$VERSION"
           git -c credential.helper='!gh auth git-credential' \
             push origin "wepub-v$VERSION"
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
-          VERSION: ${{ needs.version.outputs.release-tag }}
+          VERSION: ${{ needs.pull-request.outputs.release-tag }}
