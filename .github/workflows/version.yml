@@ -154,6 +154,8 @@ jobs:
 
     if: needs.pull-request.outputs.release-wepub-core != '' || needs.pull-request.outputs.release-wepub != ''
 
+    environment: publish
+
     runs-on: ubuntu-latest
 
     timeout-minutes: 30
