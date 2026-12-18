@@ -35,13 +35,6 @@
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgePackageManagerSync": true,
   "packageRules": [
-    // ghcr.io gives no release timestamp for an image, so an update of one
-    // would wait for a release age forever (renovatebot/renovate#39064)
-    {
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["ghcr.io/**"],
-      "minimumReleaseAge": null,
-    },
     // Batch minor and patch updates weekly; everything else is raised as soon
     // as it is available. The window is two days because scheduled runs on
     // GitHub Actions can be many hours late. One run inside it is enough, since
