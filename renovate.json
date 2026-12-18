@@ -29,14 +29,6 @@
       "datasourceTemplate": "github-tags",
       "versioningTemplate": "semver",
       "autoReplaceStringTemplate": "\"{{{depName}}}\" = \"{{{newDigest}}}\" # {{{newValue}}}"
-    },
-    {
-      "customType": "regex",
-      "description": "Update tools installed with taiki-e/install-action in workflows",
-      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
-      "matchStrings": ["(?m)^\\s*tool:\\s*(?<depName>[^@\\s]+)@(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"],
-      "datasourceTemplate": "crate",
-      "versioningTemplate": "semver"
     }
   ],
 
@@ -56,10 +48,10 @@
       "schedule": null
     },
     {
-      "description": "Treat minor updates of 0.x crates and tools like majors: separate PRs, no automerge",
-      "matchManagers": ["cargo", "custom.regex"],
+      "description": "Treat minor updates of 0.x crates and tools like majors: separate PRs, no automerge. The version is matched with a regex because the tools of taiki-e/install-action use the semver-partial versioning, which reads the range <1 as 1.0 and never matches",
+      "matchManagers": ["cargo", "github-actions", "custom.regex"],
       "matchDatasources": ["crate"],
-      "matchCurrentVersion": "<1",
+      "matchCurrentVersion": "/^0\\./",
       "matchUpdateTypes": ["minor"],
       "groupName": null,
       "schedule": null,
