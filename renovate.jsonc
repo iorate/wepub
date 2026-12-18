@@ -11,54 +11,62 @@
 
   "enabledManagers": ["cargo", "rust-toolchain", "github-actions", "custom.regex"],
   "customManagers": [
+    // Update cargo-dist-version in dist-workspace.toml
     {
       "customType": "regex",
-      "description": "Update cargo-dist-version in dist-workspace.toml",
       "managerFilePatterns": ["/^dist-workspace\\.toml$/"],
       "matchStrings": ["(?m)^\\s*cargo-dist-version\\s*=\\s*\"(?<currentValue>[^\"\\s]+)\""],
       "datasourceTemplate": "crate",
       "depNameTemplate": "cargo-dist",
       "versioningTemplate": "semver",
-      "autoReplaceStringTemplate": "cargo-dist-version = \"{{{newValue}}}\""
+      "autoReplaceStringTemplate": "cargo-dist-version = \"{{{newValue}}}\"",
     },
+    // Update the pinned GitHub Action commits in dist-workspace.toml
     {
       "customType": "regex",
-      "description": "Update the pinned GitHub Action commits in dist-workspace.toml",
       "managerFilePatterns": ["/^dist-workspace\\.toml$/"],
       "matchStrings": ["(?m)^\\s*\"(?<depName>actions/[^\"\\s]+)\"\\s*=\\s*\"(?<currentDigest>[a-f0-9]{40})\"\\s*#\\s*(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+\\S*)"],
       "datasourceTemplate": "github-tags",
       "versioningTemplate": "semver",
-      "autoReplaceStringTemplate": "\"{{{depName}}}\" = \"{{{newDigest}}}\" # {{{newValue}}}"
-    }
+      "autoReplaceStringTemplate": "\"{{{depName}}}\" = \"{{{newDigest}}}\" # {{{newValue}}}",
+    },
   ],
 
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgePackageManagerSync": true,
   "packageRules": [
+    // Batch minor and patch updates weekly; everything else is raised as soon
+    // as it is available. The window is two days because scheduled runs on
+    // GitHub Actions can be many hours late. One run inside it is enough, since
+    // each merge starts the next run.
     {
-      "description": "Batch minor and patch updates weekly; everything else is raised as soon as it is available",
       "matchUpdateTypes": ["minor", "patch"],
-      "schedule": ["* 15-23 * * 4", "* 0-8 * * 5"]
+      "schedule": ["* * * * 4,5"],
     },
+    // First-party actions; update immediately in their own group
     {
-      "description": "First-party actions; update immediately in their own group",
       "matchPackageNames": ["iorate/*"],
       "groupName": "first-party packages",
       "minimumReleaseAge": null,
-      "schedule": null
+      "schedule": null,
     },
+    // Treat minor updates of 0.x crates and tools like majors: separate PRs, no
+    // automerge. The version is matched with a regex because the tools of
+    // taiki-e/install-action use the semver-partial versioning, which reads the
+    // range <1 as 1.0 and never matches
     {
-      "description": "Treat minor updates of 0.x crates and tools like majors: separate PRs, no automerge. The version is matched with a regex because the tools of taiki-e/install-action use the semver-partial versioning, which reads the range <1 as 1.0 and never matches",
       "matchManagers": ["cargo", "github-actions", "custom.regex"],
       "matchDatasources": ["crate"],
       "matchCurrentVersion": "/^0\\./",
       "matchUpdateTypes": ["minor"],
       "groupName": null,
       "schedule": null,
-      "automerge": false
-    }
+      "automerge": false,
+    },
   ],
   "lockFileMaintenance": {
-    "schedule": ["* 9-23 * * 5"]
-  }
+    // Whichever of this and the minor and patch updates merges first, the run
+    // that its merge starts rebases the other.
+    "schedule": ["* * * * 4,5"],
+  },
 }
