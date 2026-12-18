@@ -6,6 +6,20 @@ on:
     - cron: "0 0 * * 5"
     - cron: "0 9 * * 5"
     - cron: "0 15 * * 5"
+  # The ruleset requires a pull request's branch to be up to date, so merging
+  # one update blocks the others until Renovate rebases them. Do not make them
+  # wait for the schedule.
+  push:
+    branches:
+      - main
+    paths:
+      - "**/Cargo.toml"
+      - Cargo.lock
+      - rust-toolchain.toml
+      - dist-workspace.toml
+      - .cargo/config.toml
+      - .github/workflows/**
+      - renovate.json
   workflow_dispatch:
 
 permissions: {}
