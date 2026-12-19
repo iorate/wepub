@@ -318,7 +318,7 @@ jobs:
           merge-multiple: true
 
       - name: Install changesette
-        uses: iorate/changesette/setup@b0a637f1454ca48788a5f9a13ea97f4f060897c9 # v7.5.0
+        uses: iorate/changesette/setup@f4a5ecc92bc304b8ca62e9c1cb39bb343f670b1e # v7.5.1
 
       - name: Write the release notes
         run: |
