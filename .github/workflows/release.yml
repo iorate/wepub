@@ -386,7 +386,7 @@ jobs:
           done
           publish "$main"
 
-  homebrew:
+  packages:
     needs: release
 
     environment:
@@ -410,8 +410,8 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # The bot app must be installed on the tap as well, with write access to
-      # its contents.
+      # The bot app must be installed on the tap and the bucket as well, with
+      # write access to their contents.
       - name: Generate token
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -419,14 +419,14 @@ jobs:
           client-id: ${{ vars.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: homebrew-tap
+          repositories: homebrew-tap,scoop-bucket
           permission-contents: write
 
-      - name: Update the Homebrew tap
+      - name: Update the Homebrew tap and the Scoop bucket
         run: |
           version="${GITHUB_REF_NAME#v}"
           checksum() {
-            sha256sum "dist/wepub-v$version-$1.tar.gz" | cut -d ' ' -f 1
+            sha256sum "dist/wepub-v$version-$1" | cut -d ' ' -f 1
           }
           update() {
             local endpoint="repos/$GITHUB_REPOSITORY_OWNER/$1" file="$2" sha fields=()
@@ -439,17 +439,22 @@ jobs:
             fi
             gh api -X PUT "$endpoint" -f "message=wepub $version" -f "content=$(base64 -w 0 "$file")" "${fields[@]}"
           }
-          macos_arm64_sha256="$(checksum aarch64-apple-darwin)"
-          macos_x64_sha256="$(checksum x86_64-apple-darwin)"
-          linux_arm64_sha256="$(checksum aarch64-unknown-linux-gnu)"
-          linux_x64_sha256="$(checksum x86_64-unknown-linux-gnu)"
+          macos_arm64_sha256="$(checksum aarch64-apple-darwin.tar.gz)"
+          macos_x64_sha256="$(checksum x86_64-apple-darwin.tar.gz)"
+          linux_arm64_sha256="$(checksum aarch64-unknown-linux-gnu.tar.gz)"
+          linux_x64_sha256="$(checksum x86_64-unknown-linux-gnu.tar.gz)"
+          windows_x64_sha256="$(checksum x86_64-pc-windows-msvc.zip)"
           sed -e "s/@VERSION@/$version/g" \
             -e "s/@MACOS_ARM64_SHA256@/$macos_arm64_sha256/" \
             -e "s/@MACOS_X64_SHA256@/$macos_x64_sha256/" \
             -e "s/@LINUX_ARM64_SHA256@/$linux_arm64_sha256/" \
             -e "s/@LINUX_X64_SHA256@/$linux_x64_sha256/" \
             packaging/wepub.rb > "$RUNNER_TEMP/wepub.rb"
+          sed -e "s/@VERSION@/$version/g" \
+            -e "s/@WINDOWS_X64_SHA256@/$windows_x64_sha256/" \
+            packaging/wepub.json > "$RUNNER_TEMP/wepub.json"
           update homebrew-tap/contents/Formula/wepub.rb "$RUNNER_TEMP/wepub.rb"
+          update scoop-bucket/contents/bucket/wepub.json "$RUNNER_TEMP/wepub.json"
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
 

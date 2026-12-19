@@ -56,6 +56,13 @@ Homebrew:
 brew install iorate/tap/wepub
 ```
 
+Scoop:
+
+```sh
+scoop bucket add iorate https://github.com/iorate/scoop-bucket
+scoop install iorate/wepub
+```
+
 npm:
 
 ```sh

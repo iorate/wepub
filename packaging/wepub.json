@@ -1,0 +1,13 @@
+{
+    "version": "@VERSION@",
+    "description": "CLI to publish browser extensions to Chrome Web Store, Firefox Add-ons, and Edge Add-ons",
+    "homepage": "https://github.com/iorate/wepub",
+    "license": "MIT|Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/iorate/wepub/releases/download/v@VERSION@/wepub-v@VERSION@-x86_64-pc-windows-msvc.zip",
+            "hash": "@WINDOWS_X64_SHA256@"
+        }
+    },
+    "bin": "wepub.exe"
+}
