@@ -1,5 +1,11 @@
 # wepub
 
+## 1.0.8
+
+### Patch Changes
+
+- Fix the setup action failing with `unzip: command not found` on Windows runners whose Git for Windows does not include `unzip`.
+
 ## 1.0.7
 
 ### Patch Changes
