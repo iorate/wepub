@@ -10,10 +10,10 @@ fi
 
 # Map runner platform to release artifact parameters
 case "$RUNNER_OS-$RUNNER_ARCH" in
-  Linux-X64)   target=x86_64-unknown-linux-gnu  archive_ext=.tar.xz binary_ext=     ;;
-  Linux-ARM64) target=aarch64-unknown-linux-gnu archive_ext=.tar.xz binary_ext=     ;;
-  macOS-X64)   target=x86_64-apple-darwin       archive_ext=.tar.xz binary_ext=     ;;
-  macOS-ARM64) target=aarch64-apple-darwin      archive_ext=.tar.xz binary_ext=     ;;
+  Linux-X64)   target=x86_64-unknown-linux-gnu  archive_ext=.tar.gz binary_ext=     ;;
+  Linux-ARM64) target=aarch64-unknown-linux-gnu archive_ext=.tar.gz binary_ext=     ;;
+  macOS-X64)   target=x86_64-apple-darwin       archive_ext=.tar.gz binary_ext=     ;;
+  macOS-ARM64) target=aarch64-apple-darwin      archive_ext=.tar.gz binary_ext=     ;;
   Windows-X64) target=x86_64-pc-windows-msvc    archive_ext=.zip    binary_ext=.exe ;;
   *)
     echo "::error::Unsupported platform: $RUNNER_OS $RUNNER_ARCH"
@@ -31,25 +31,24 @@ if [[ -f "$tool_dir/wepub$binary_ext" ]]; then
 fi
 
 # Download archive
-archive="wepub-$target$archive_ext"
-base_url="https://github.com/iorate/wepub/releases/download/wepub-v$version"
+archive="wepub-v$version-$target$archive_ext"
+base_url="https://github.com/iorate/wepub/releases/download/v$version"
 echo "Downloading $base_url/$archive"
 curl -fsSL "$base_url/$archive" -o "$RUNNER_TEMP/$archive"
 
 # Verify build provenance
 gh attestation verify "$RUNNER_TEMP/$archive" \
   --repo iorate/wepub \
-  --signer-workflow iorate/wepub/.github/workflows/wepub-release.yml
+  --signer-workflow iorate/wepub/.github/workflows/release.yml
 echo "Verified the build provenance of $archive"
 
 # Extract binary into tool cache
 mkdir -p "$tool_dir"
-if [[ "$archive_ext" == ".tar.xz" ]]; then
-  # Tarballs nest the binary under a wepub-$target/ directory.
-  tar -xJf "$RUNNER_TEMP/$archive" -C "$tool_dir" --strip-components=1 "wepub-$target/wepub$binary_ext"
+if [[ "$archive_ext" == ".tar.gz" ]]; then
+  tar -xzf "$RUNNER_TEMP/$archive" -C "$tool_dir" "wepub$binary_ext"
 else
-  # The zip places the binary at the archive root. Git Bash's tar cannot read a
-  # zip, and unzip is not always installed. The tar that comes with Windows can.
+  # Git Bash's tar cannot read a zip, and unzip is not always installed. The
+  # tar that comes with Windows can.
   "$(cygpath --sysdir)/tar.exe" -xf "$RUNNER_TEMP/$archive" -C "$tool_dir" "wepub$binary_ext"
 fi
 
