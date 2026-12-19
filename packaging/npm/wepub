@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+"use strict";
+
+const { spawnSync } = require("node:child_process");
+const { constants } = require("node:os");
+
+const packages = {
+  darwin: {
+    arm64: "@iorate/wepub-darwin-arm64/wepub",
+    x64: "@iorate/wepub-darwin-x64/wepub",
+  },
+  linux: {
+    arm64: "@iorate/wepub-linux-arm64/wepub",
+    x64: "@iorate/wepub-linux-x64/wepub",
+  },
+  win32: {
+    x64: "@iorate/wepub-win32-x64/wepub.exe",
+  },
+};
+
+const binPath = packages[process.platform]?.[process.arch];
+if (binPath === undefined) {
+  console.error(`wepub: unsupported platform: ${process.platform}-${process.arch}`);
+  process.exit(1);
+}
+
+let bin;
+try {
+  bin = require.resolve(binPath);
+} catch {
+  const pkg = binPath.slice(0, binPath.lastIndexOf("/"));
+  console.error(
+    `wepub: ${pkg} is not installed. Either this system is not supported (musl Linux), ` +
+      "or optional dependencies were omitted (--omit=optional, --no-optional).",
+  );
+  process.exit(1);
+}
+
+const result = spawnSync(bin, process.argv.slice(2), { stdio: "inherit" });
+if (result.error) {
+  throw result.error;
+}
+// The status is null when the binary was killed by a signal, and exiting with
+// it would report success.
+if (result.signal) {
+  const number = constants.signals[result.signal];
+  process.exitCode = number === undefined ? 1 : 128 + number;
+} else {
+  process.exitCode = result.status;
+}
