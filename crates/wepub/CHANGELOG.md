@@ -1,5 +1,11 @@
 # wepub
 
+## 1.1.1
+
+### Patch Changes
+
+- wepub can now be installed with Scoop from the bucket `iorate/scoop-bucket`.
+
 ## 1.1.0
 
 ### Minor Changes
