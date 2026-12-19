@@ -1,5 +1,17 @@
 # wepub
 
+## 1.1.0
+
+### Minor Changes
+
+- The npm package `@iorate/wepub` now gets the binary from an optional dependency for the platform (`@iorate/wepub-<os>-<arch>`) instead of downloading it from the GitHub release when it is installed. It no longer has an install script, so it also works where package managers do not run them.
+
+- Remove the shell and PowerShell installers and the checksum files from the releases. The release archives are now named `wepub-v<version>-<target>.tar.gz` (`.zip` on Windows) with the binary at the root of the archive, their attestations are signed by `.github/workflows/release.yml`, and releases are tagged `v<version>` only.
+
+### Patch Changes
+
+- The Linux binaries now run on glibc 2.28 and later, and no longer need the zlib of the system.
+
 ## 1.0.8
 
 ### Patch Changes
