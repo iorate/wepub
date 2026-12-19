@@ -139,7 +139,7 @@ jobs:
             echo "$name=$version" >> "$GITHUB_OUTPUT"
           done
           tag_version="$(jq -re .version crates/wepub/package.json)"
-          if [[ -n "$(git ls-remote origin "refs/tags/wepub-v$tag_version")" ]]; then
+          if [[ -n "$(git ls-remote origin "refs/tags/v$tag_version")" ]]; then
             tag_version=""
           fi
           echo "tag=$tag_version" >> "$GITHUB_OUTPUT"
@@ -233,9 +233,9 @@ jobs:
 
       - name: Push release tag
         run: |
-          git tag "wepub-v$VERSION"
+          git tag "v$VERSION"
           git -c credential.helper='!gh auth git-credential' \
-            push origin "wepub-v$VERSION"
+            push origin "v$VERSION"
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
           VERSION: ${{ needs.pull-request.outputs.release-tag }}

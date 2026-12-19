@@ -7,29 +7,9 @@
   "prConcurrentLimit": 0,
   "platformCommit": "enabled",
   "semanticCommits": "disabled",
-  "ignorePaths": [".github/workflows/wepub-release.yml"],
 
   "enabledManagers": ["cargo", "rust-toolchain", "github-actions", "custom.regex"],
   "customManagers": [
-    // Update cargo-dist-version in dist-workspace.toml
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^dist-workspace\\.toml$/"],
-      "matchStrings": ["(?m)^\\s*cargo-dist-version\\s*=\\s*\"(?<currentValue>[^\"\\s]+)\""],
-      "datasourceTemplate": "crate",
-      "depNameTemplate": "cargo-dist",
-      "versioningTemplate": "semver",
-      "autoReplaceStringTemplate": "cargo-dist-version = \"{{{newValue}}}\"",
-    },
-    // Update the pinned GitHub Action commits in dist-workspace.toml
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^dist-workspace\\.toml$/"],
-      "matchStrings": ["(?m)^\\s*\"(?<depName>actions/[^\"\\s]+)\"\\s*=\\s*\"(?<currentDigest>[a-f0-9]{40})\"\\s*#\\s*(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+\\S*)"],
-      "datasourceTemplate": "github-tags",
-      "versioningTemplate": "semver",
-      "autoReplaceStringTemplate": "\"{{{depName}}}\" = \"{{{newDigest}}}\" # {{{newValue}}}",
-    },
     // Update the Zig installed with mlugg/setup-zig in workflows
     {
       "customType": "regex",

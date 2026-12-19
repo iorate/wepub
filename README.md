@@ -50,18 +50,6 @@ GitHub Actions:
 uses: iorate/wepub/setup@v1
 ```
 
-Shell script (macOS / Linux):
-
-```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/iorate/wepub/releases/latest/download/wepub-installer.sh | sh
-```
-
-PowerShell (Windows):
-
-```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://github.com/iorate/wepub/releases/latest/download/wepub-installer.ps1 | iex"
-```
-
 Homebrew:
 
 ```sh

@@ -1,6 +1,9 @@
 name: Release
 
 on:
+  push:
+    tags:
+      - v[0-9]+.[0-9]+.[0-9]+
   # A release workflow cannot be fixed once its tag is pushed, so a change to
   # what it builds from is tried here first. The jobs that publish do not run.
   pull_request:
