@@ -30,7 +30,25 @@
       "versioningTemplate": "semver",
       "autoReplaceStringTemplate": "\"{{{depName}}}\" = \"{{{newDigest}}}\" # {{{newValue}}}",
     },
+    // Update the Zig installed with mlugg/setup-zig in workflows
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["uses:\\s*mlugg/setup-zig@[^\\n]*\\n\\s*with:\\s*\\n\\s*version:\\s*(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"],
+      "depNameTemplate": "zig",
+      "datasourceTemplate": "custom.zig",
+      "versioningTemplate": "semver",
+    },
   ],
+
+  "customDatasources": {
+    // The download index of ziglang.org, which mlugg/setup-zig installs from;
+    // the GitHub mirror of Zig no longer gets tags
+    "zig": {
+      "defaultRegistryUrlTemplate": "https://ziglang.org/download/index.json",
+      "transformTemplates": ["{\"releases\": $each($, function($v, $k) { $k != \"master\" ? {\"version\": $k, \"releaseTimestamp\": $v.date} })}"],
+    },
+  },
 
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgePackageManagerSync": true,
@@ -56,7 +74,7 @@
     // range <1 as 1.0 and never matches
     {
       "matchManagers": ["cargo", "github-actions", "custom.regex"],
-      "matchDatasources": ["crate"],
+      "matchDatasources": ["crate", "custom.zig"],
       "matchCurrentVersion": "/^0\\./",
       "matchUpdateTypes": ["minor"],
       "groupName": null,

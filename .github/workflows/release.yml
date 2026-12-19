@@ -1,0 +1,479 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    env:
+      # The glibc of the oldest mainstream distribution still under vendor
+      # support (the RHEL 8 family), the line Python's manylinux_2_28 draws too.
+      # Anything lower would only add end-of-life systems. Raise it once that
+      # family leaves support.
+      GLIBC_FLOOR: "2.28"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          target: aarch64-unknown-linux-gnu
+          cache: false
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+          use-cache: false
+
+      - name: Install cargo-zigbuild
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-zigbuild@0.25.0
+
+      # A binary runs only on a glibc at least as new as the one it was linked
+      # against, and neither rustc nor cargo can choose that version: a plain
+      # cargo build would require the glibc of the runner. zig links against
+      # stubs of the version given after the target. Without that suffix it
+      # silently uses its own default, so the suffix must stay. An older runner
+      # image would lower the requirement only until the image is retired.
+      - name: Build
+        run: |
+          cargo zigbuild --release --locked -p wepub \
+            --target "x86_64-unknown-linux-gnu.$GLIBC_FLOOR" \
+            --target "aarch64-unknown-linux-gnu.$GLIBC_FLOOR"
+
+      - name: Check the glibc requirement
+        run: |
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            binary="target/$target/release/wepub"
+            glibc="$(readelf -W -V "$binary" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sed 's/^GLIBC_//' | sort -uV | tail -n 1)"
+            echo "Highest glibc version required on $target: $glibc"
+            if [[ "$(printf '%s\n' "$glibc" "$GLIBC_FLOOR" | sort -V | tail -n 1)" != "$GLIBC_FLOOR" ]]; then
+              echo "::error::wepub on $target requires glibc $glibc, which is newer than $GLIBC_FLOOR"
+              exit 1
+            fi
+          done
+
+      - name: Package
+        run: |
+          version="$(jq -re .version crates/wepub/package.json)"
+          mkdir dist
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            stage="$RUNNER_TEMP/$target"
+            mkdir "$stage"
+            cp "target/$target/release/wepub" LICENSE-MIT LICENSE-APACHE "$stage/"
+            tar -czf "dist/wepub-v$version-$target.tar.gz" -C "$stage" wepub LICENSE-MIT LICENSE-APACHE
+          done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives-linux
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          target: x86_64-apple-darwin
+          cache: false
+
+      - name: Build
+        run: cargo build --release --locked -p wepub --target aarch64-apple-darwin --target x86_64-apple-darwin
+
+      - name: Package
+        run: |
+          version="$(jq -re .version crates/wepub/package.json)"
+          mkdir dist
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            stage="$RUNNER_TEMP/$target"
+            mkdir "$stage"
+            cp "target/$target/release/wepub" LICENSE-MIT LICENSE-APACHE "$stage/"
+            tar -czf "dist/wepub-v$version-$target.tar.gz" -C "$stage" wepub LICENSE-MIT LICENSE-APACHE
+          done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives-macos
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache: false
+
+      # Without the static CRT, the binary does not start on a system that
+      # lacks the Visual C++ Redistributable.
+      - name: Build
+        run: cargo build --release --locked -p wepub
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+
+      # Git Bash's tar, first on PATH, cannot write a zip. The tar that comes
+      # with Windows can.
+      - name: Package
+        run: |
+          version="$(jq -re .version crates/wepub/package.json)"
+          stage="$RUNNER_TEMP/stage"
+          mkdir "$stage" dist
+          cp target/release/wepub.exe LICENSE-MIT LICENSE-APACHE "$stage/"
+          (cd "$stage" && "$(cygpath --sysdir)/tar.exe" -a -cf "$GITHUB_WORKSPACE/dist/wepub-v$version-x86_64-pc-windows-msvc.zip" wepub.exe LICENSE-MIT LICENSE-APACHE)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives-windows
+          path: dist/*
+          if-no-files-found: error
+
+  # The archives are attested here and not in the jobs that build them, so
+  # that nothing a dependency runs at build time can request an OIDC token.
+  attest:
+    needs:
+      - linux
+      - macos
+      - windows
+
+    if: github.event_name == 'push'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    permissions:
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archives-*
+          path: dist
+          merge-multiple: true
+
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+
+  npm-packages:
+    needs:
+      - linux
+      - macos
+      - windows
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archives-*
+          path: dist
+          merge-multiple: true
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # The packages are uploaded as tarballs because an artifact does not keep
+      # the executable bit of the binaries.
+      - name: Build the npm packages
+        run: |
+          version="$(jq -re .version crates/wepub/package.json)"
+          packaging/npm/build.sh "$version" dist "$RUNNER_TEMP/npm"
+          mkdir npm
+          for dir in "$RUNNER_TEMP"/npm/*/; do
+            npm pack --pack-destination npm "$dir"
+          done
+
+      - name: Test the npm packages
+        run: |
+          version="$(jq -re .version crates/wepub/package.json)"
+          main="$PWD/npm/iorate-wepub-$version.tgz"
+          linux_x64="$PWD/npm/iorate-wepub-linux-x64-$version.tgz"
+          project="$RUNNER_TEMP/test"
+          mkdir "$project"
+          cd "$project"
+          jq -n --arg main "file:$main" --arg linux_x64 "file:$linux_x64" \
+            '{private: true, dependencies: {"@iorate/wepub": $main, "@iorate/wepub-linux-x64": $linux_x64}}' \
+            > package.json
+          npm install --offline --ignore-scripts --no-audit --no-fund
+          output="$(node_modules/.bin/wepub --version)"
+          echo "$output"
+          if [[ "$output" != "wepub $version" ]]; then
+            echo "::error::Unexpected output of wepub --version: $output"
+            exit 1
+          fi
+
+      # npm refuses a version that the registry already has, even in a dry run.
+      # Without the leading ./, npm takes npm/<file> for a GitHub repository.
+      - name: Dry-run the publication
+        run: |
+          for tarball in ./npm/*.tgz; do
+            spec="$(tar -xOzf "$tarball" package/package.json | jq -re '"\(.name)@\(.version)"')"
+            if [[ -n "$(npm view "$spec" version 2> /dev/null)" ]]; then
+              echo "$spec is already published" >&2
+            else
+              npm publish --dry-run --access public "$tarball"
+            fi
+          done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm
+          path: npm/*
+          if-no-files-found: error
+
+  release:
+    needs:
+      - attest
+      - npm-packages
+
+    if: github.event_name == 'push'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archives-*
+          path: dist
+          merge-multiple: true
+
+      - name: Install changesette
+        uses: iorate/changesette/setup@371c42a414c456d5ca04d8f09a8ed6301ddbc68e # v7.4.1
+
+      - name: Write the release notes
+        run: |
+          version="$(jq -re .version crates/wepub/package.json)"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::$GITHUB_REF_NAME does not match the version of wepub"
+            exit 1
+          fi
+          changesette get-changelog-entry wepub "$version" > "$RUNNER_TEMP/notes.md"
+
+      - name: Create release
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  npm:
+    needs: release
+
+    environment: publish
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    permissions:
+      id-token: write # npm trusted publishing (OIDC)
+
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: npm
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # A published version cannot be replaced, so a re-run skips what an
+      # earlier attempt published. The main package goes last, so that it never
+      # points at platform packages that are not there. Without the leading ./,
+      # npm takes npm/<file> for a GitHub repository.
+      - name: Publish to npm
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          publish() {
+            local tarball="$1" spec
+            spec="$(tar -xOzf "$tarball" package/package.json | jq -re '"\(.name)@\(.version)"')"
+            if [[ -n "$(npm view "$spec" version 2> /dev/null)" ]]; then
+              echo "$spec is already published" >&2
+              return
+            fi
+            npm publish --access public "$tarball"
+          }
+          main="./npm/iorate-wepub-$version.tgz"
+          for tarball in ./npm/*.tgz; do
+            if [[ "$tarball" != "$main" ]]; then
+              publish "$tarball"
+            fi
+          done
+          publish "$main"
+
+  homebrew:
+    needs: release
+
+    environment:
+      name: bot
+      deployment: false
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archives-*
+          path: dist
+          merge-multiple: true
+
+      # The bot app must be installed on the tap as well, with write access to
+      # its contents.
+      - name: Generate token
+        id: generate-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-tap
+          permission-contents: write
+
+      - name: Update the Homebrew tap
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          checksum() {
+            sha256sum "dist/wepub-v$version-$1.tar.gz" | cut -d ' ' -f 1
+          }
+          update() {
+            local endpoint="repos/$GITHUB_REPOSITORY_OWNER/$1" file="$2" sha fields=()
+            if sha="$(gh api "$endpoint" --jq .sha)"; then
+              if [[ "$sha" == "$(git hash-object "$file")" ]]; then
+                echo "$endpoint is already up to date" >&2
+                return
+              fi
+              fields=(-f "sha=$sha")
+            fi
+            gh api -X PUT "$endpoint" -f "message=wepub $version" -f "content=$(base64 -w 0 "$file")" "${fields[@]}"
+          }
+          macos_arm64_sha256="$(checksum aarch64-apple-darwin)"
+          macos_x64_sha256="$(checksum x86_64-apple-darwin)"
+          linux_arm64_sha256="$(checksum aarch64-unknown-linux-gnu)"
+          linux_x64_sha256="$(checksum x86_64-unknown-linux-gnu)"
+          sed -e "s/@VERSION@/$version/g" \
+            -e "s/@MACOS_ARM64_SHA256@/$macos_arm64_sha256/" \
+            -e "s/@MACOS_X64_SHA256@/$macos_x64_sha256/" \
+            -e "s/@LINUX_ARM64_SHA256@/$linux_arm64_sha256/" \
+            -e "s/@LINUX_X64_SHA256@/$linux_x64_sha256/" \
+            packaging/wepub.rb > "$RUNNER_TEMP/wepub.rb"
+          update homebrew-tap/contents/Formula/wepub.rb "$RUNNER_TEMP/wepub.rb"
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+
+  test-setup:
+    needs: release
+
+    uses: $/.github/workflows/test-setup.yml
+
+  major-tag:
+    needs: test-setup
+
+    environment:
+      name: bot
+      deployment: false
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Generate token
+        id: generate-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Update the major tag
+        run: |
+          tag="${GITHUB_REF_NAME%%.*}"
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2> /dev/null; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f "sha=$sha" -F force=true
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha"
+          fi
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
