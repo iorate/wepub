@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Install changesette
-        uses: iorate/changesette/setup@fc88f5c9fd40f554393d2903ebaae53d6c66e181 # v7.3.1
+        uses: iorate/changesette/setup@371c42a414c456d5ca04d8f09a8ed6301ddbc68e # v7.4.1
 
       - name: Install cargo-edit
         uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
