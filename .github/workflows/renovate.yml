@@ -32,6 +32,13 @@ concurrency:
 
 jobs:
   renovate:
+    # The merge of a release pull request starts this run, which would rebase
+    # and automerge the waiting updates while the release is still running. If
+    # one of them changes a workflow file before the GitHub Release is created,
+    # the release fails: the release commit then differs from main in its
+    # workflow files, and GITHUB_TOKEN cannot create a release at such a commit.
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Release wepub')
+
     environment:
       name: bot
       deployment: false
