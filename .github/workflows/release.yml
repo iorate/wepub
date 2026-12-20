@@ -108,7 +108,8 @@ jobs:
           fi
           gh attestation verify "$archive" \
             --repo iorate/wepub \
-            --signer-workflow iorate/wepub/.github/workflows/release.yml
+            --signer-workflow iorate/wepub/.github/workflows/release.yml \
+            --source-ref refs/heads/main
           mkdir "$RUNNER_TEMP/bin"
           if [[ "$RUNNER_OS" == Windows ]]; then
             "$(cygpath --sysdir)/tar.exe" -xf "$archive" -C "$RUNNER_TEMP/bin" wepub.exe
