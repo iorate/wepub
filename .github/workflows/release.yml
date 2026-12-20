@@ -193,7 +193,10 @@ jobs:
           name: notes
           path: notes
 
-      # Only iorate-bot can create a tag.
+      # Only iorate-bot can create a tag. Without the workflows permission,
+      # GitHub refuses a release or a tag at a commit that differs from main in
+      # its workflow files. The release commit does once a change to a workflow
+      # file is merged while the release is running.
       - name: Generate token
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -201,6 +204,7 @@ jobs:
           client-id: ${{ vars.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: write
+          permission-workflows: write
 
       # The tag appears when the release is published. If an earlier attempt
       # published it and still failed, creating it again would fail for good
@@ -472,6 +476,9 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      # Without the workflows permission, GitHub refuses to move a tag to a
+      # commit that differs from main in its workflow files, as it refuses to
+      # create a release there.
       - name: Generate token
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -479,6 +486,7 @@ jobs:
           client-id: ${{ vars.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: write
+          permission-workflows: write
 
       - name: Update the major tag
         run: |
