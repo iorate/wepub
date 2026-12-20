@@ -125,117 +125,31 @@ jobs:
           delete-branch: true
           sign-commits: true
 
-      - name: Determine crates to release
-        id: release
+      - name: Check whether the version is released
+        id: released
         if: steps.pr.outputs.pull-request-number == ''
         run: |
-          for name in wepub-core wepub; do
-            version="$(jq -re .version "crates/$name/package.json")"
-            prefix="${name:0:2}/${name:2:2}"
-            if curl -fsS "https://index.crates.io/$prefix/$name" \
-                | jq -e --arg v "$version" 'select(.vers == $v)' > /dev/null; then
-              version=""
-            fi
-            echo "$name=$version" >> "$GITHUB_OUTPUT"
-          done
-          tag_version="$(jq -re .version crates/wepub/package.json)"
-          if [[ -n "$(git ls-remote origin "refs/tags/v$tag_version")" ]]; then
-            tag_version=""
+          version="$(jq -re .version crates/wepub/package.json)"
+          tags="$(git ls-remote origin "refs/tags/v$version")"
+          if [[ -z "$tags" ]]; then
+            echo "unreleased=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "tag=$tag_version" >> "$GITHUB_OUTPUT"
 
     outputs:
-      release-wepub-core: ${{ steps.release.outputs.wepub-core }}
-      release-wepub: ${{ steps.release.outputs.wepub }}
-      release-tag: ${{ steps.release.outputs.tag }}
+      unreleased: ${{ steps.released.outputs.unreleased }}
 
-  publish:
+  # crates.io and npm match their trusted publishers against this workflow,
+  # the caller, and not against release.yml.
+  release:
     needs: pull-request
 
-    if: needs.pull-request.outputs.release-wepub-core != '' || needs.pull-request.outputs.release-wepub != ''
+    if: needs.pull-request.outputs.unreleased == 'true'
 
-    environment: publish
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 30
+    uses: $/.github/workflows/release.yml
 
     permissions:
-      id-token: write # crates.io Trusted Publishing (OIDC)
+      id-token: write
+      attestations: write
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Authenticate with crates.io
-        id: auth
-        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-
-      - name: Publish wepub-core to crates.io
-        if: needs.pull-request.outputs.release-wepub-core != ''
-        run: |
-          if curl -fsS https://index.crates.io/we/pu/wepub-core \
-              | jq -e --arg v "$VERSION" 'select(.vers == $v)' > /dev/null; then
-            echo "wepub-core $VERSION already on crates.io; skipping publish" >&2
-          else
-            cargo publish -p wepub-core
-          fi
-        env:
-          VERSION: ${{ needs.pull-request.outputs.release-wepub-core }}
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-
-      - name: Publish wepub to crates.io
-        if: needs.pull-request.outputs.release-wepub != ''
-        run: |
-          if curl -fsS https://index.crates.io/we/pu/wepub \
-              | jq -e --arg v "$VERSION" 'select(.vers == $v)' > /dev/null; then
-            echo "wepub $VERSION already on crates.io; skipping publish" >&2
-          else
-            cargo publish -p wepub
-          fi
-        env:
-          VERSION: ${{ needs.pull-request.outputs.release-wepub }}
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-          CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: allow # a wepub-core released together is younger than min-publish-age
-
-  tag:
-    needs:
-      - pull-request
-      - publish
-
-    # publish is skipped when the crates are already on crates.io, and a job
-    # that needs a skipped job is skipped without a status check function.
-    if: ${{ !failure() && !cancelled() && needs.pull-request.outputs.release-tag != '' }}
-
-    environment:
-      name: bot
-      deployment: false
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Generate token
-        id: generate-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.BOT_CLIENT_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Push release tag
-        run: |
-          git tag "v$VERSION"
-          git -c credential.helper='!gh auth git-credential' \
-            push origin "v$VERSION"
-        env:
-          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
-          VERSION: ${{ needs.pull-request.outputs.release-tag }}
+    secrets:
+      BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}

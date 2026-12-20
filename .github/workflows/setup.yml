@@ -1,0 +1,46 @@
+name: Setup
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+# github.workflow is the name of the workflow that started the run, in a called
+# workflow too, so the group names this workflow itself. GitHub cancels a run
+# whose called workflow asks for a group the run already holds.
+concurrency:
+  group: ${{ github.workflow }}-setup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04      # x86_64-unknown-linux-gnu
+          - ubuntu-24.04-arm  # aarch64-unknown-linux-gnu
+          - macos-26-intel    # x86_64-apple-darwin
+          - macos-26          # aarch64-apple-darwin
+          - windows-2025      # x86_64-pc-windows-msvc
+
+    runs-on: ${{ matrix.os }}
+
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install wepub
+        uses: ./setup
+
+      - name: Run the installed binary
+        run: wepub --version
