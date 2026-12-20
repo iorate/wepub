@@ -27,10 +27,12 @@ base_url="https://github.com/iorate/wepub/releases/download/v$version"
 echo "Downloading $base_url/$archive"
 curl -fsSL --retry 5 --retry-connrefused "$base_url/$archive" -o "$RUNNER_TEMP/$archive"
 
-# Verify build provenance
+# Verify build provenance. Without the ref, an archive attested by a release.yml
+# that was changed on another branch would pass.
 gh attestation verify "$RUNNER_TEMP/$archive" \
   --repo iorate/wepub \
-  --signer-workflow iorate/wepub/.github/workflows/release.yml
+  --signer-workflow iorate/wepub/.github/workflows/release.yml \
+  --source-ref refs/heads/main
 echo "Verified the build provenance of $archive"
 
 # Extract binary. One that is already there is not reused: it would run without
