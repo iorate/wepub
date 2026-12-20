@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
 
-  "extends": ["config:best-practices", "group:allNonMajor", ":automergeMinor"],
+  "extends": ["config:best-practices", "group:allNonMajor"],
   "ignorePresets": [":pinDevDependencies", "abandonments:recommended"],
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
@@ -33,38 +33,26 @@
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgePackageManagerSync": true,
   "packageRules": [
-    // Batch minor and patch updates weekly; everything else is raised as soon
-    // as it is available. The window is two days because scheduled runs on
-    // GitHub Actions can be many hours late. One run inside it is enough, since
-    // each merge starts the next run.
-    {
-      "matchUpdateTypes": ["minor", "patch"],
-      "schedule": ["* * * * 4,5"],
-    },
-    // First-party actions; update immediately in their own group
+    // First-party releases are trusted
     {
       "matchPackageNames": ["iorate/*"],
-      "groupName": "first-party packages",
       "minimumReleaseAge": null,
-      "schedule": null,
     },
-    // Treat minor updates of 0.x crates and tools like majors: separate PRs, no
-    // automerge. The version is matched with a regex because the tools of
-    // taiki-e/install-action use the semver-partial versioning, which reads the
-    // range <1 as 1.0 and never matches
+    // A minor update of a 0.x crate or tool can break like a major. The
+    // version is matched with a regex because the tools of
+    // taiki-e/install-action use the semver-partial versioning, which reads
+    // the range <1 as 1.0 and never matches
     {
       "matchManagers": ["cargo", "github-actions", "custom.regex"],
       "matchDatasources": ["crate", "custom.zig"],
       "matchCurrentVersion": "/^0\\./",
       "matchUpdateTypes": ["minor"],
       "groupName": null,
-      "schedule": null,
-      "automerge": false,
     },
   ],
   "lockFileMaintenance": {
-    // Whichever of this and the minor and patch updates merges first, the run
-    // that its merge starts rebases the other.
+    // The window is two days because scheduled runs on GitHub Actions can be
+    // many hours late.
     "schedule": ["* * * * 4,5"],
   },
 }
