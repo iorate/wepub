@@ -12,12 +12,10 @@ defaults:
   run:
     shell: bash
 
-# The release and its tag are immutable once the release job has created them.
-# A job goes after it only if running the job again repairs its failure.
-# Repair it with "Re-run failed jobs": a re-run of all jobs finds the tag and
-# skips the release.
+# The release and its tag are immutable once created, so a job goes after the
+# release job only if running it again repairs its failure.
 #
-# The jobs with the bot environment hold the key of iorate-bot. What runs these
+# The jobs with the bot environment hold the key of iorate-bot. What runs the
 # crates stays in the other jobs.
 jobs:
   version:
@@ -67,10 +65,8 @@ jobs:
         with:
           subject-path: dist/*
 
-  # What setup/install.sh does to an archive once it has downloaded it, while a
-  # failure can still be fixed: once the release exists, its archives and their
-  # attestations are what the setup action of this version gets. Change the two
-  # together.
+  # What setup/install.sh does to an archive once it has downloaded it. Change
+  # the two together.
   verify:
     needs:
       - version
@@ -235,7 +231,7 @@ jobs:
     timeout-minutes: 30
 
     permissions:
-      id-token: write # crates.io Trusted Publishing (OIDC)
+      id-token: write
 
     steps:
       - name: Checkout
@@ -273,7 +269,7 @@ jobs:
           fi
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-          CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: allow # a wepub-core released together is younger than min-publish-age
+          CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE: allow # the crates released together are younger than min-publish-age
 
   npm:
     needs:
@@ -287,7 +283,7 @@ jobs:
     timeout-minutes: 30
 
     permissions:
-      id-token: write # npm trusted publishing (OIDC)
+      id-token: write
 
     steps:
       - name: Download artifact
@@ -354,8 +350,6 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # The bot app must be installed on the tap as well, with write access to
-      # its contents.
       - name: Generate token
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -421,8 +415,6 @@ jobs:
           name: archives-windows
           path: dist
 
-      # The bot app must be installed on the bucket as well, with write access
-      # to its contents.
       - name: Generate token
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -477,8 +469,7 @@ jobs:
 
     steps:
       # Without the workflows permission, GitHub refuses to move a tag to a
-      # commit that differs from main in its workflow files, as it refuses to
-      # create a release there.
+      # commit that differs from main in its workflow files.
       - name: Generate token
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

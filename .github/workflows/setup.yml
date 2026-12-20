@@ -23,11 +23,11 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - ubuntu-24.04      # x86_64-unknown-linux-gnu
-          - ubuntu-24.04-arm  # aarch64-unknown-linux-gnu
-          - macos-26-intel    # x86_64-apple-darwin
-          - macos-26          # aarch64-apple-darwin
-          - windows-2025      # x86_64-pc-windows-msvc
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - macos-26-intel
+          - macos-26
+          - windows-2025
 
     runs-on: ${{ matrix.os }}
 

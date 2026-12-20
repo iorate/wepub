@@ -25,9 +25,7 @@ jobs:
 
     env:
       # The glibc of the oldest mainstream distribution still under vendor
-      # support (the RHEL 8 family), the line Python's manylinux_2_28 draws too.
-      # Anything lower would only add end-of-life systems. Raise it once that
-      # family leaves support.
+      # support (the RHEL 8 family). Raise it once that family leaves support.
       GLIBC_FLOOR: "2.28"
 
     steps:
@@ -53,12 +51,9 @@ jobs:
         with:
           tool: cargo-zigbuild@0.25.0
 
-      # A binary runs only on a glibc at least as new as the one it was linked
-      # against, and neither rustc nor cargo can choose that version: a plain
-      # cargo build would require the glibc of the runner. zig links against
-      # stubs of the version given after the target. Without that suffix it
-      # silently uses its own default, so the suffix must stay. An older runner
-      # image would lower the requirement only until the image is retired.
+      # A plain cargo build would require the glibc of the runner. zig links
+      # against the version given after the target. An older runner image would
+      # lower the requirement only until the image is retired.
       - name: Build
         run: |
           cargo zigbuild --release --locked -p wepub \
