@@ -2415,7 +2415,7 @@ dependencies = [
 
 [[package]]
 name = "wepub"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "anyhow",
  "clap",
