@@ -146,7 +146,7 @@ jobs:
           persist-credentials: false
 
       - name: Install changesette
-        uses: iorate/changesette/setup@860e7c3b4faf86c897cb0bb3d3ce194239a2ff07 # v7.5.3
+        uses: iorate/changesette/setup@fd100b93e5bea13f7ff0451ca925c8dd6722c845 # v7.5.4
 
       - name: Write the release notes
         run: |
