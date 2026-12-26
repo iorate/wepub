@@ -1,6 +1,10 @@
 name: Setup
 
 on:
+  pull_request:
+    paths:
+      - .github/workflows/setup.yml
+      - setup/**
   workflow_call:
   workflow_dispatch:
 
