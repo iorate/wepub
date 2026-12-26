@@ -3,6 +3,7 @@ use wepub_core::chrome::{self, PublishType};
 
 use crate::cli::{ChromeArgs, ChromePublishTypeArg};
 
+use super::USER_AGENT;
 use super::input::read_binary_input;
 
 pub(crate) async fn run(args: ChromeArgs) -> Result<()> {
@@ -26,6 +27,7 @@ pub(crate) async fn run(args: ChromeArgs) -> Result<()> {
                 .client_id(client_id)
                 .client_secret(client_secret)
                 .refresh_token(refresh_token)
+                .user_agent(USER_AGENT)
                 .call()
                 .await?
         }
@@ -39,6 +41,7 @@ pub(crate) async fn run(args: ChromeArgs) -> Result<()> {
         .maybe_publish_type(args.publish_type.map(Into::into))
         .maybe_deploy_percentage(args.deploy_percentage)
         .maybe_skip_review(args.skip_review)
+        .user_agent(USER_AGENT)
         .call()
         .await?;
 

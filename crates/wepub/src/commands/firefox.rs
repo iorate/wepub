@@ -6,6 +6,7 @@ use wepub_core::firefox::{self, Application, Channel, Compatibility};
 
 use crate::cli::{FirefoxApplicationArg, FirefoxArgs, FirefoxChannelArg};
 
+use super::USER_AGENT;
 use super::input::{read_binary_input, resolve_text_input};
 
 pub(crate) async fn run(args: FirefoxArgs) -> Result<()> {
@@ -46,6 +47,7 @@ pub(crate) async fn run(args: FirefoxArgs) -> Result<()> {
         .maybe_release_notes(release_notes)
         .maybe_source(source)
         .maybe_root_url(args.internal_root_url)
+        .user_agent(USER_AGENT)
         .call()
         .await?;
 

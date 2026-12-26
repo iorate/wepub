@@ -9,7 +9,7 @@ use url::Url;
 
 use crate::{
     Result, WepubError,
-    http::{build_client, decode_response, join_endpoint, send_request},
+    http::{DEFAULT_USER_AGENT, build_client, decode_response, join_endpoint, send_request},
     tracing::instrument_step,
 };
 
@@ -73,8 +73,14 @@ pub async fn fetch_access_token(
     /// Defaults to `https://oauth2.googleapis.com/token`.
     #[builder(default = Url::parse(DEFAULT_TOKEN_URL).expect("DEFAULT_TOKEN_URL is a valid URL"))]
     token_url: Url,
+    /// Override the `User-Agent` header sent with every request.
+    ///
+    /// Defaults to `wepub-core/<version>`, where `<version>` is the version
+    /// of this crate.
+    #[builder(default = DEFAULT_USER_AGENT.to_owned())]
+    user_agent: String,
 ) -> Result<String> {
-    let client = build_client()?;
+    let client = build_client(&user_agent)?;
     instrument_step(
         info_span!("fetch_access_token", store = "chrome"),
         Level::ERROR,
@@ -153,6 +159,12 @@ pub async fn publish(
     /// Override the maximum total time to wait for the upload result.
     #[builder(default = DEFAULT_POLL_TIMEOUT)]
     poll_timeout: Duration,
+    /// Override the `User-Agent` header sent with every request.
+    ///
+    /// Defaults to `wepub-core/<version>`, where `<version>` is the version
+    /// of this crate.
+    #[builder(default = DEFAULT_USER_AGENT.to_owned())]
+    user_agent: String,
 ) -> Result<()> {
     let publish = Publish {
         publisher_id,
@@ -165,7 +177,7 @@ pub async fn publish(
         poll_interval,
         poll_timeout,
     };
-    let client = build_client()?;
+    let client = build_client(&user_agent)?;
     publish.publish(&client, package).await
 }
 
@@ -908,7 +920,7 @@ mod tests {
     }
 
     fn http_client() -> HttpClient {
-        build_client().unwrap()
+        build_client(DEFAULT_USER_AGENT).unwrap()
     }
 
     fn publish_for(server: &MockServer) -> Publish {
