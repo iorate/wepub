@@ -79,7 +79,7 @@ mod tests {
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     async fn fetch(server: &MockServer, secret: &str) -> Result<String> {
-        let client = crate::http::build_client().unwrap();
+        let client = crate::http::build_client(crate::http::DEFAULT_USER_AGENT).unwrap();
         let token_url = Url::parse(&server.uri()).unwrap();
         fetch_access_token(
             &client,

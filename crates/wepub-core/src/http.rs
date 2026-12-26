@@ -8,14 +8,14 @@ use url::Url;
 
 use crate::{Result, WepubError};
 
-const USER_AGENT: &str = concat!("wepub/", env!("CARGO_PKG_VERSION"));
+pub(crate) const DEFAULT_USER_AGENT: &str = concat!("wepub-core/", env!("CARGO_PKG_VERSION"));
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const STALL_SPEED_LIMIT: u32 = 1; // bytes/sec
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 
-pub(crate) fn build_client() -> Result<HttpClient> {
+pub(crate) fn build_client(user_agent: &str) -> Result<HttpClient> {
     let client = HttpClient::builder()
-        .default_header(header::USER_AGENT, USER_AGENT)
+        .default_header(header::USER_AGENT, user_agent)
         .connect_timeout(CONNECT_TIMEOUT)
         .low_speed_timeout(STALL_SPEED_LIMIT, STALL_TIMEOUT)
         .expect_continue(false)
@@ -69,6 +69,23 @@ pub(crate) async fn decode_response<T: serde::de::DeserializeOwned>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wiremock::matchers::{header, method};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    #[tokio::test]
+    async fn build_client_sends_the_given_user_agent() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(header("user-agent", "test-agent/1.0"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = build_client("test-agent/1.0").unwrap();
+        let req = Request::get(server.uri()).body(()).unwrap();
+        send_request(&client, req).await.unwrap();
+    }
 
     #[test]
     fn join_endpoint_appends_relative_path() {

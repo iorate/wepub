@@ -3,6 +3,7 @@ use wepub_core::edge;
 
 use crate::cli::EdgeArgs;
 
+use super::USER_AGENT;
 use super::input::{read_binary_input, resolve_text_input};
 
 pub(crate) async fn run(args: EdgeArgs) -> Result<()> {
@@ -16,6 +17,7 @@ pub(crate) async fn run(args: EdgeArgs) -> Result<()> {
         .api_key(args.api_key)
         .package(package)
         .maybe_notes(notes)
+        .user_agent(USER_AGENT)
         .call()
         .await?;
 
