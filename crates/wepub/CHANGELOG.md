@@ -1,5 +1,18 @@
 # wepub
 
+## 1.1.4
+
+### Patch Changes
+
+- The macOS binaries are now stripped of symbols, which makes them smaller.
+
+- The Linux binaries now require `libgcc_s.so.1` at run time, which mainstream distributions install by default.
+
+- The `publish` builders and `chrome::fetch_access_token` accept a `user_agent` option that overrides the `User-Agent` header. The default is now `wepub-core/<version>`, and the `wepub` command sends `wepub/<version>` with its own version instead of the library's.
+
+- Updated dependencies
+  - wepub-core@1.3.0
+
 ## 1.1.3
 
 ### Patch Changes
