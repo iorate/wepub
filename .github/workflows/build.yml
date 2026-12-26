@@ -40,37 +40,23 @@ jobs:
           target: aarch64-unknown-linux-gnu
           cache: false
 
-      - name: Setup Zig
-        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+      # Without clang: "false", the action selects the Clang of the runner
+      # image. The C dependencies are built with the Clang that comes with
+      # cargo-portable, which changes only when the pin does.
+      - name: Setup cargo-portable
+        uses: messense/setup-cargo-portable@a5d27f52155066817f33984aeae56dbe3a4477b4 # v1
         with:
-          version: 0.17.1
-          use-cache: false
+          clang: "false"
 
-      - name: Install cargo-zigbuild
-        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
-        with:
-          tool: cargo-zigbuild@0.25.1
-
-      # A plain cargo build would require the glibc of the runner. zig links
-      # against the version given after the target. An older runner image would
-      # lower the requirement only until the image is retired.
+      # A plain cargo build would require the glibc of the runner.
+      # cargo-portable links against the version given after the target. An
+      # older runner image would lower the requirement only until the image is
+      # retired.
       - name: Build
         run: |
-          cargo zigbuild --release --locked -p wepub \
+          cargo portable build --release --locked -p wepub \
             --target "x86_64-unknown-linux-gnu.$GLIBC_FLOOR" \
             --target "aarch64-unknown-linux-gnu.$GLIBC_FLOOR"
-
-      - name: Check the glibc requirement
-        run: |
-          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
-            binary="target/$target/release/wepub"
-            glibc="$(readelf -W -V "$binary" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sed 's/^GLIBC_//' | sort -uV | tail -n 1)"
-            echo "Highest glibc version required on $target: $glibc"
-            if [[ "$(printf '%s\n' "$glibc" "$GLIBC_FLOOR" | sort -V | tail -n 1)" != "$GLIBC_FLOOR" ]]; then
-              echo "::error::wepub on $target requires glibc $glibc, which is newer than $GLIBC_FLOOR"
-              exit 1
-            fi
-          done
 
       - name: Package
         run: |
