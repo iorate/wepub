@@ -32,7 +32,7 @@ jobs:
         uses: iorate/changesette/setup@c98bf545629edc5944ec8d6c53682935a8cefbef # v7.5.5
 
       - name: Install cargo-edit
-        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: cargo-edit@0.13.14
 
@@ -115,7 +115,7 @@ jobs:
 
       - name: Create pull request
         id: pr
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           token: ${{ steps.generate-token.outputs.token }}
           branch: changesette/release
