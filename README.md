@@ -69,7 +69,7 @@ npm:
 npm install -g @iorate/wepub
 ```
 
-Cargo (requires Rust 1.88+):
+Cargo (requires Rust 1.89+):
 
 ```sh
 cargo install wepub
